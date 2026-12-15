@@ -14,10 +14,22 @@ type Style struct {
 	Link                                  int  // 1-based index into Document.Links, 0 = none
 	Image                                 int  // 1-based index into Document.Images, 0 = none
 
+	// Mark is set by the pager, never by the document.
+	Mark Mark
+
 	// FG and BG are the sender's colors, unset if there are none. They are
 	// not yet adapted to the terminal: package render does that.
 	FG, BG css.Color
 }
+
+// Mark highlights text in the pager.
+type Mark uint8
+
+const (
+	NoMark   Mark = iota
+	Match         // a search result
+	Selected      // the current search result or link
+)
 
 // Span is a run of text in one style. "\n" inside it is a forced line break.
 type Span struct {

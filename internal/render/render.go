@@ -97,7 +97,8 @@ func (r *Renderer) sgr(s doc.Style) string {
 	add(s.Faint, "2")
 	add(s.Italic, "3")
 	add(s.Underline || s.Link != 0 && !s.Button, "4")
-	add(s.Button && r.theme.NoColor, "7") // reverse video still shows a box
+	// Without colors, reverse video still shows boxes and marks.
+	add(r.theme.NoColor && (s.Button != (s.Mark != doc.NoMark)), "7")
 	add(s.Strike, "9")
 	fg, bg := r.theme.colors(s)
 	add(fg.IsSet(), fmt.Sprintf("38;2;%d;%d;%d", fg.R, fg.G, fg.B))

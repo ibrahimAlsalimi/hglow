@@ -7,14 +7,17 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
-	"charm.land/lipgloss/v2"
 	"golang.org/x/term"
 
 	"hglow/internal/css"
 	"hglow/internal/doc"
 	"hglow/internal/layout"
+	"hglow/internal/pager"
 	"hglow/internal/render"
+	"hglow/internal/sanitize"
+	"hglow/internal/terminal"
 )
 
 const maxInput = 64 << 20 // bytes
@@ -37,6 +40,7 @@ func main() {
 func run(args []string) error {
 	fs := flag.NewFlagSet("hglow", flag.ContinueOnError)
 	width := fs.Int("width", 0, "wrap at `N` columns (default: terminal width)")
+	page := fs.Bool("p", false, "open in an interactive pager")
 	theme := fs.String("theme", "auto", "`dark`, light or auto: ask the terminal")
 	noColor := fs.Bool("no-color", false, "keep bold and links but use no colors (also: NO_COLOR)")
 	fs.Usage = func() {
@@ -61,43 +65,53 @@ func run(args []string) error {
 	}
 	d := doc.Parse(data)
 
-	tty := term.IsTerminal(int(os.Stdout.Fd()))
+	if !term.IsTerminal(int(os.Stdout.Fd())) || os.Getenv("TERM") == "dumb" {
+		if *width == 0 {
+			*width = 80
+		}
+		return render.Plain(os.Stdout, layout.Layout(d, *width))
+	}
+
+	colors := !*noColor && os.Getenv("NO_COLOR") == ""
+	var info terminal.Info
+	if colors && *theme == "auto" {
+		info = terminal.Probe()
+	}
+	t := render.Theme{NoColor: true}
+	if colors {
+		t = pickTheme(*theme, info.BG)
+	}
+	if *page {
+		return pager.Run(d, pager.Options{Theme: t, Width: *width, Name: name(d, files)})
+	}
 	if *width == 0 {
 		*width = 80
 		if w, _, err := term.GetSize(int(os.Stdout.Fd())); err == nil && w > 0 {
 			*width = w
 		}
 	}
-	lines := layout.Layout(d, *width)
-	if !tty || os.Getenv("TERM") == "dumb" {
-		return render.Plain(os.Stdout, lines)
-	}
-	t := render.Theme{NoColor: true}
-	if !*noColor && os.Getenv("NO_COLOR") == "" {
-		t = pickTheme(*theme)
-	}
-	return render.New(d, t).Write(os.Stdout, lines)
+	return render.New(d, t).Write(os.Stdout, layout.Layout(d, *width))
 }
 
-func pickTheme(name string) render.Theme {
-	switch name {
-	case "dark":
-		return render.Dark()
-	case "light":
+func pickTheme(name string, bg css.Color) render.Theme {
+	switch {
+	case name == "light":
 		return render.Light()
+	case name == "auto" && bg.IsSet():
+		return render.ForBackground(bg)
 	}
-	// Ask on /dev/tty, because standard input may be the mail itself.
-	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
-	if err != nil {
-		return render.Dark()
+	return render.Dark()
+}
+
+// name is what the pager calls the document.
+func name(d *doc.Document, files []string) string {
+	if d.Title != "" {
+		return d.Title
 	}
-	defer tty.Close()
-	bg, err := lipgloss.BackgroundColor(tty, tty)
-	if err != nil || bg == nil {
-		return render.Dark()
+	if len(files) > 0 && files[0] != "-" {
+		return sanitize.Text(filepath.Base(files[0]))
 	}
-	r, g, b, _ := bg.RGBA() // 16 bits per channel
-	return render.ForBackground(css.RGB(uint8(r>>8), uint8(g>>8), uint8(b>>8)))
+	return "stdin"
 }
 
 // parseArgs lets flags follow the file name, which package flag does not.

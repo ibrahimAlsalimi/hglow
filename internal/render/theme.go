@@ -60,6 +60,12 @@ func (t Theme) colors(s doc.Style) (fg, bg css.Color) {
 	if t.NoColor {
 		return css.Color{}, css.Color{}
 	}
+	switch s.Mark {
+	case doc.Match:
+		return black, css.RGB(0xe6, 0xc3, 0x4a)
+	case doc.Selected:
+		return black, css.RGB(0xff, 0x8c, 0x42)
+	}
 	bg = s.BG
 	switch {
 	case bg.IsSet():
