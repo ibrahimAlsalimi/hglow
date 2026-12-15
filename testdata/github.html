@@ -1,0 +1,25 @@
+<p dir="auto"><strong>@octo-dev</strong> commented on this pull request.</p>
+<p dir="auto">Nice work! A few notes on <a href="https://github.com/example/hterm/blob/main/README.md">README.md</a>:</p>
+<ol dir="auto">
+<li>The loop can overflow when <code>len</code> is zero.</li>
+<li>Please rename <code class="notranslate">tmp2</code>.
+<ul dir="auto"><li><del>buf</del></li><li><em>scratch</em> is fine</li></ul></li>
+<li>Run the tests with <code>-race</code>, see <a href="https://go.dev/doc/articles/race_detector">https://go.dev/doc/articles/race_detector</a>.</li>
+</ol>
+<hr>
+<p dir="auto">In <a href="https://github.com/example/hterm/pull/7#discussion_r1">src/ring.c</a>:</p>
+<pre style="color:#555">&gt; @@ -10,6 +10,8 @@ static size_t next(size_t i)
+ {
+-	return i + 1;
++	if (i + 1 == CAP)
++		return 0;
++	return i + 1;
+ }
+</pre>
+<blockquote>
+<p dir="auto">Should we use a power of two here?</p>
+<blockquote><p dir="auto">That would make the modulo a mask.</p></blockquote>
+</blockquote>
+<p dir="auto">Yes, I think so 👍</p>
+
+<p style="font-size:small;-webkit-text-size-adjust:none;color:#666;">&mdash;<br />Reply to this email directly, <a href="https://github.com/example/hterm/pull/7#issuecomment-1">view it on GitHub</a>, or <a href="https://github.com/notifications/unsubscribe-auth/AAAA">unsubscribe</a>.<br />You are receiving this because you were mentioned.<img src="https://github.com/notifications/beacon/AAAA.gif" height="1" width="1" alt="" /><span style="color: transparent; font-size: 0; display: none; visibility: hidden; overflow: hidden; opacity: 0; width: 0; height: 0; max-width: 0; max-height: 0; mso-hide: all">Message ID: <span>&lt;HIDDEN-ID@github.example&gt;</span></span></p>

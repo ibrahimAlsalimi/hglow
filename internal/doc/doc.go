@@ -1,0 +1,76 @@
+// Package doc turns HTML into a tree of styled blocks. The tree does not know
+// how wide the screen is; package layout decides that.
+package doc
+
+// Style is how a run of text looks. It is a plain comparable value, so runs
+// can be merged with ==.
+type Style struct {
+	Bold, Italic, Underline, Strike, Code bool
+	Faint                                 bool // decoration drawn by hglow: bullets, quote bars
+	Warn                                  bool // warnings added by hglow, never by the mail
+	Link                                  int  // 1-based index into Document.Links, 0 = none
+	Image                                 int  // 1-based index into Document.Images, 0 = none
+}
+
+// Span is a run of text in one style. "\n" inside it is a forced line break.
+type Span struct {
+	Text  string
+	Style Style
+}
+
+// Link is a target that passed sanitize.URL.
+type Link struct {
+	URL      string
+	Text     string
+	Mismatch string // real host, when Text shows a different domain
+}
+
+// Image is an image the document refers to. Nothing is loaded here.
+type Image struct {
+	Src, Alt string
+}
+
+// Align is horizontal alignment. The zero value follows the text direction.
+type Align int
+
+const (
+	AlignStart Align = iota
+	AlignLeft
+	AlignCenter
+	AlignRight
+)
+
+// Kind says what a Block is.
+type Kind int
+
+const (
+	Container Kind = iota // only groups its children
+	Paragraph             // text in Spans
+	Pre                   // like Paragraph, but whitespace is kept and lines are not justified
+	Heading               // container, Level 1-6
+	ListItem              // container with a Marker
+	Quote                 // container drawn with a bar
+	Indent                // container shifted inwards
+	Rule                  // horizontal line
+	Spacer                // only its margins matter
+)
+
+// Block is a node of the tree. Which fields are used depends on Kind.
+type Block struct {
+	Kind        Kind
+	Level       int
+	Marker      string
+	Spans       []Span
+	Children    []*Block
+	Align       Align
+	RTL         bool
+	Top, Bottom int // margins in lines; adjacent ones collapse to the larger
+}
+
+// Document is a parsed mail.
+type Document struct {
+	Title  string
+	Root   *Block
+	Links  []Link
+	Images []Image
+}

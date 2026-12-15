@@ -1,0 +1,32 @@
+[image: Terminal Weekly]
+                                                                 View in browser
+
+                            Small tools, sharp edges
+
+Issue #42 · everything worth knowing about text‑mode software this week, in five
+                                    minutes.
+
+In this issue
+
+• A pager that finally understands tables
+• Why wcwidth() lies to you:
+  ◦ emoji 👩‍💻 and flags 🇨🇦
+  ◦ CJK text such as 日本語のテキスト
+• Seven Six command-line tools we actually use
+
+Quote of the week
+
+│ Write programs that do one thing and do it well. Write programs to work
+│ together.
+│
+│ — somebody sensible
+
+                              Read the full issue
+
+[image: Chart: downloads per month]
+
+────────────────────────────────────────────────────────────────────────────────
+
+               You get this because you signed up at example.com.
+                           Unsubscribe | Write to us
+                                  MOBILE-ONLY

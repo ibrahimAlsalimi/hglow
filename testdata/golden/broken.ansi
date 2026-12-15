@@ -1,0 +1,28 @@
+Unclosed paragraph with ␛[1mbold ␛[0m␛[1;3mand italic␛[0m␛[3m overlap␛[0m
+
+Second one & stray ¬anentity; 100% < 5 && x > 3
+
+cell without closing
+next cell
+text after table
+␛]8;id=hglow-1;https://evil.example.net/login␛\␛[4mhttps://www.paypal.com/login␛[0m␛]8;;␛\␛[1m ⚠ goes to evil.example.net ␛[0mscript link file link
+␛]8;id=hglow-2;https://example.com/a%20b?q=100%25&x=]52;c;ZXZpbA==␛\␛[4mdirty link␛[0m␛]8;;␛\ ␛]8;id=hglow-3;https://good.example.org/@evil.example.net/␛\␛[4mbackslash␛[0m␛]8;;␛\
+
+Escapes: [31mred[0m ]0;title C1:31m bidi:gnp.exe end [2J ›2J
+
+Forged placeholder:̅̅ end [image: local file] [image: [2Jlogo]
+
+␛[2m• ␛[0mone
+␛[2m• ␛[0mtwo
+␛[2m  ␛[0m␛[2mi. ␛[0mnine
+␛[2m  ␛[0m␛[2mj. ␛[0mten
+
+noscript text
+
+␛[1mHeading␛[0m
+
+␛[1minside␛[0m
+
+averyveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryver
+ylongword old font
+                        centred last words ␛]8;id=hglow-4;https://example.com/unclosed␛\␛[4munclosed link␛[0m␛]8;;␛\

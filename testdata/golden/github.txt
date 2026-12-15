@@ -1,0 +1,31 @@
+@octo-dev commented on this pull request.
+
+Nice work! A few notes on README.md:
+
+1. The loop can overflow when len is zero.
+2. Please rename tmp2.
+   ◦ buf
+   ◦ scratch is fine
+3. Run the tests with -race, see https://go.dev/doc/articles/race_detector.
+
+────────────────────────────────────────────────────────────────────────────────
+
+In src/ring.c:
+
+> @@ -10,6 +10,8 @@ static size_t next(size_t i)
+ {
+-    return i + 1;
++    if (i + 1 == CAP)
++        return 0;
++    return i + 1;
+ }
+
+│ Should we use a power of two here?
+│
+│ │ That would make the modulo a mask.
+
+Yes, I think so 👍
+
+—
+Reply to this email directly, view it on GitHub, or unsubscribe.
+You are receiving this because you were mentioned.

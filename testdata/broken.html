@@ -1,0 +1,23 @@
+<html><body><title>Broken</title>
+<p>Unclosed paragraph with <b>bold <i>and italic</b> overlap</i>
+<p>Second one &amp stray &notanentity; 100% < 5 && x > 3
+<div><table><tr><td>cell without closing<td>next cell</table>
+text after table</span></div></div></div>
+<a href="https://evil.example.net/login">https://www.paypal.com/login</a>
+<a href="javascript:alert(1)">script link</a>
+<a href="file:///etc/passwd">file link</a>
+<a href=" HTTPS://EXAMPLE.com/a b?q=100%&x=]52;c;ZXZpbA== ">dirty link</a>
+<a href="https://good.example.org\@evil.example.net/">backslash</a>
+<p>Escapes: [31mred[0m ]0;title C1:31m bidi:‮gnp.exe‬ end &#27;[2J &#x9b;2J
+<p>Forged placeholder:􎻮̅̅ end
+<img src="file:///etc/passwd" alt="local file">
+<img src="cid:part1" alt="[2Jlogo">
+<ul><li>one<li>two <ol start=9 type=a><li>nine<li>ten</ul>
+<!-- unclosed comment? --> <noscript>noscript text</noscript>
+<h2>Heading <p>inside</h2>
+averyveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryverylongword
+<font color=red>old font<center>centred
+<script>if (a < b) { "</p>SCRIPT-TEXT" }</script
+><style>p { color: red }</style>
+<div style="display:none">HIDDEN<p>HIDDEN</div>
+last words <a href="https://example.com/unclosed">unclosed link

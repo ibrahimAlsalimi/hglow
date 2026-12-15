@@ -1,0 +1,31 @@
+␛[1m@octo-dev␛[0m commented on this pull request.
+
+Nice work! A few notes on ␛]8;id=hglow-1;https://github.com/example/hterm/blob/main/README.md␛\␛[4mREADME.md␛[0m␛]8;;␛\:
+
+␛[2m1. ␛[0mThe loop can overflow when len is zero.
+␛[2m2. ␛[0mPlease rename tmp2.
+␛[2m   ␛[0m␛[2m◦ ␛[0m␛[9mbuf␛[0m
+␛[2m   ␛[0m␛[2m◦ ␛[0m␛[3mscratch␛[0m is fine
+␛[2m3. ␛[0mRun the tests with -race, see ␛]8;id=hglow-2;https://go.dev/doc/articles/race_detector␛\␛[4mhttps://go.dev/doc/articles/race_detector␛[0m␛]8;;␛\.
+
+␛[2m────────────────────────────────────────────────────────────────────────────────␛[0m
+
+In ␛]8;id=hglow-3;https://github.com/example/hterm/pull/7#discussion_r1␛\␛[4msrc/ring.c␛[0m␛]8;;␛\:
+
+> @@ -10,6 +10,8 @@ static size_t next(size_t i)
+ {
+-    return i + 1;
++    if (i + 1 == CAP)
++        return 0;
++    return i + 1;
+ }
+
+␛[2m│ ␛[0mShould we use a power of two here?
+␛[2m│ ␛[0m
+␛[2m│ ␛[0m␛[2m│ ␛[0mThat would make the modulo a mask.
+
+Yes, I think so 👍
+
+—
+Reply to this email directly, ␛]8;id=hglow-4;https://github.com/example/hterm/pull/7#issuecomment-1␛\␛[4mview it on GitHub␛[0m␛]8;;␛\, or ␛]8;id=hglow-5;https://github.com/notifications/unsubscribe-auth/AAAA␛\␛[4munsubscribe␛[0m␛]8;;␛\.
+You are receiving this because you were mentioned.
