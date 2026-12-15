@@ -16,8 +16,8 @@ const (
 )
 
 // table draws rows in columns, or cell by cell if the columns cannot fit.
-func table(t *doc.Block, width int) []Line {
-	lo, hi := columnNeeds(t)
+func (e *engine) table(t *doc.Block, width int) []Line {
+	lo, hi := e.columnNeeds(t)
 	var shown []int // columns with something in them; spacer columns vanish
 	for i, w := range hi {
 		if w > 0 {
@@ -27,10 +27,10 @@ func table(t *doc.Block, width int) []Line {
 	if len(shown) == 0 {
 		return nil
 	}
-	g := grid{t: t, gap: gapOf(t), widths: make([]int, t.Cols)}
+	g := grid{e: e, t: t, gap: gapOf(t), widths: make([]int, t.Cols)}
 	avail := width - g.gap*(len(shown)-1)
 	if !g.fit(lo, hi, shown, avail) {
-		return stackedRows(t, width)
+		return e.stackedRows(t, width)
 	}
 	if last := shown[len(shown)-1]; !t.Ruled && len(shown) > 1 && rightAligned(t, last) {
 		// "item ......... price" was pulled apart on the sender's page too.
@@ -49,12 +49,12 @@ func gapOf(t *doc.Block) int {
 // columnNeeds returns for each column the width of its longest word and of its
 // longest line. Cells spanning several columns are handled last and only add
 // what is still missing.
-func columnNeeds(t *doc.Block) (lo, hi []int) {
+func (e *engine) columnNeeds(t *doc.Block) (lo, hi []int) {
 	lo, hi = make([]int, t.Cols), make([]int, t.Cols)
 	for _, row := range t.Children {
 		for _, c := range row.Children {
 			if c.Colspan == 1 {
-				l, h := measure(c)
+				l, h := e.measure(c)
 				lo[c.Col], hi[c.Col] = max(lo[c.Col], l), max(hi[c.Col], h)
 			}
 		}
@@ -64,7 +64,7 @@ func columnNeeds(t *doc.Block) (lo, hi []int) {
 			if c.Colspan == 1 {
 				continue
 			}
-			l, h := measure(c)
+			l, h := e.measure(c)
 			if h == 0 {
 				continue
 			}
@@ -101,13 +101,17 @@ func widen(w, cols []int, need int) {
 }
 
 // measure returns the narrowest sensible and the preferred width of a block.
-func measure(b *doc.Block) (lo, hi int) {
+func (e *engine) measure(b *doc.Block) (lo, hi int) {
 	switch b.Kind {
 	case doc.Paragraph, doc.Pre:
-		for _, l := range splitLines(clusters(b.Spans)) {
+		for _, l := range splitLines(e.clusters(b.Spans, 1<<16)) {
 			w, word := 0, 0
 			for _, c := range l {
 				w += c.width
+				if c.rows > 0 { // images can shrink
+					lo, word = max(lo, min(c.width, maxWord/2)), 0
+					continue
+				}
 				if c.isSpace() {
 					word = 0
 					continue
@@ -126,7 +130,7 @@ func measure(b *doc.Block) (lo, hi int) {
 		}
 		return min(max(lo, 1), hi), hi
 	case doc.Table:
-		los, his := columnNeeds(b)
+		los, his := e.columnNeeds(b)
 		for i := range his {
 			if his[i] > 0 {
 				lo, hi = lo+los[i]+gapOf(b), hi+his[i]+gapOf(b)
@@ -135,7 +139,7 @@ func measure(b *doc.Block) (lo, hi int) {
 		return lo, hi
 	}
 	for _, ch := range b.Children {
-		l, h := measure(ch)
+		l, h := e.measure(ch)
 		lo, hi = max(lo, l), max(hi, h)
 	}
 	extra := 0
@@ -155,6 +159,7 @@ func measure(b *doc.Block) (lo, hi int) {
 }
 
 type grid struct {
+	e      *engine
 	t      *doc.Block
 	gap    int
 	widths []int // 0 for hidden columns
@@ -237,7 +242,7 @@ func (g *grid) row(r *doc.Block) []Line {
 			next++
 			col += c.Colspan
 			if w := g.spanWidth(c.Col, col); w > 0 {
-				p := piece{c, w, children(c, w).lines}
+				p := piece{c, w, g.e.children(c, w).lines}
 				height = max(height, len(p.lines))
 				ps = append(ps, p)
 			}
@@ -345,7 +350,7 @@ func rightAligned(t *doc.Block, col int) bool {
 
 // stackedRows is for screens too narrow for columns: each row becomes a small
 // block, with the column headings repeated as labels.
-func stackedRows(t *doc.Block, width int) []Line {
+func (e *engine) stackedRows(t *doc.Block, width int) []Line {
 	labels := map[int]*doc.Block{}
 	var out []Line
 	// If there are only headings, they are the content.
@@ -360,12 +365,12 @@ func stackedRows(t *doc.Block, width int) []Line {
 		body = true
 		var lines []Line
 		for _, c := range r.Children {
-			content := children(c, width).lines
+			content := e.children(c, width).lines
 			if len(content) == 0 {
 				continue
 			}
 			if l := labels[c.Col]; l != nil && c.Colspan == 1 {
-				lines = append(lines, children(l, width).lines...)
+				lines = append(lines, e.children(l, width).lines...)
 			}
 			lines = append(lines, content...)
 		}

@@ -253,12 +253,16 @@ func (b *builder) image(n *html.Node, props css.Props, c context) {
 	alt := collapse(sanitize.Text(attr(n, "alt")))
 	label := "[image: " + alt + "]"
 	if alt == "" {
-		if src == "" || hasAttr(n, "alt") { // alt="" marks pure decoration
+		if src == "" {
 			return
 		}
 		label = "[image]"
+		if hasAttr(n, "alt") { // alt="" marks pure decoration
+			label = Decoration
+		}
 	}
-	b.doc.Images = append(b.doc.Images, Image{Src: src, Alt: alt})
+	b.doc.Images = append(b.doc.Images, Image{Src: src, Alt: alt,
+		W: pixels(n, props, "width"), H: pixels(n, props, "height")})
 	c.style.Image = len(b.doc.Images)
 	block := isBlock(n, props)
 	if block {
@@ -269,6 +273,17 @@ func (b *builder) image(n *html.Node, props css.Props, c context) {
 	if block {
 		b.closePara()
 	}
+}
+
+// pixels reads a fixed image dimension. Relative ones, such as 100%, are left
+// to the layout.
+func pixels(n *html.Node, p css.Props, name string) int {
+	for _, v := range []string{p.Get(name), attr(n, name)} {
+		if px, ok := css.Length(v, 16); ok && px > 0 && px < 10000 && !strings.Contains(v, "%") {
+			return int(px)
+		}
+	}
+	return 0
 }
 
 // text adds document text, collapsing whitespace the way a browser does.

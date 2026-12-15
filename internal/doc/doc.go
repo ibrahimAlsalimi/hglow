@@ -47,7 +47,12 @@ type Link struct {
 // Image is an image the document refers to. Nothing is loaded here.
 type Image struct {
 	Src, Alt string
+	W, H     int // size the sender asked for in pixels, 0 if not given
 }
+
+// Decoration stands in the text for an image without a description. It is
+// only seen if the image is shown.
+const Decoration = "\ufffc"
 
 // Align is horizontal alignment. The zero value follows the text direction.
 type Align int

@@ -50,3 +50,41 @@ func TestLayout(t *testing.T) {
 		}
 	}
 }
+
+func TestImages(t *testing.T) {
+	// Every image is 6x3 cells, or narrower if there is less room.
+	size := func(id, maxCols int) (int, int) { return min(6, maxCols), 3 }
+	draw := func(in string, width int) string {
+		var out []string
+		for _, l := range WithImages(doc.Parse([]byte(in)), width, size) {
+			s := ""
+			for _, seg := range l.Segs {
+				if seg.ImgRow > 0 {
+					s += strings.Repeat(string(rune('0'+seg.ImgRow)), seg.Width)
+				} else {
+					s += seg.Text
+				}
+			}
+			out = append(out, strings.TrimRight(s, " "))
+		}
+		return strings.Join(out, "\n")
+	}
+	for _, c := range []struct {
+		name  string
+		width int
+		in    string
+		want  string
+	}{
+		{"block", 20, `a<p><img src=x alt=d></p>b`, "a\n\n111111\n222222\n333333\n\nb"},
+		{"in a line", 20, `ab <img src=x> cd`, "   111111\n   222222\nab 333333 cd"},
+		{"wraps like a word", 10, `abcde <img src=x>`, "abcde\n111111\n222222\n333333"},
+		{"shrinks", 4, `<img src=x>`, "1111\n2222\n3333"},
+		{"centred", 10, `<p align=center><img src=x></p>`, "  111111\n  222222\n  333333"},
+		{"decoration appears", 20, `<img src=x alt="">`, "111111\n222222\n333333"},
+		{"in a table", 30, `<table><tr><td><img src=x><td>Red pen</table>`, "111111  Red pen\n222222\n333333"},
+	} {
+		if got := draw(c.in, c.width); got != c.want {
+			t.Errorf("%s:\n%s\nwant:\n%s", c.name, got, c.want)
+		}
+	}
+}

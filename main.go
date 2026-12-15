@@ -15,6 +15,7 @@ import (
 	"hglow/internal/doc"
 	"hglow/internal/layout"
 	"hglow/internal/pager"
+	"hglow/internal/picture"
 	"hglow/internal/render"
 	"hglow/internal/sanitize"
 	"hglow/internal/terminal"
@@ -42,6 +43,7 @@ func run(args []string) error {
 	width := fs.Int("width", 0, "wrap at `N` columns (default: terminal width)")
 	page := fs.Bool("p", false, "open in an interactive pager")
 	theme := fs.String("theme", "auto", "`dark`, light or auto: ask the terminal")
+	images := fs.Bool("images", false, "load remote images (the sender can notice)")
 	noColor := fs.Bool("no-color", false, "keep bold and links but use no colors (also: NO_COLOR)")
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), "usage: hglow [flags] [file.html]\n\nReads standard input when no file is given.")
@@ -74,7 +76,12 @@ func run(args []string) error {
 
 	colors := !*noColor && os.Getenv("NO_COLOR") == ""
 	var info terminal.Info
-	if colors && *theme == "auto" {
+	embedded, remote := false, false
+	for _, img := range d.Images {
+		embedded = embedded || picture.Embedded(img.Src)
+		remote = remote || picture.Remote(img.Src)
+	}
+	if colors && *theme == "auto" || embedded || remote && (*images || *page) {
 		info = terminal.Probe()
 	}
 	t := render.Theme{NoColor: true}
@@ -82,7 +89,8 @@ func run(args []string) error {
 		t = pickTheme(*theme, info.BG)
 	}
 	if *page {
-		return pager.Run(d, pager.Options{Theme: t, Width: *width, Name: name(d, files)})
+		return pager.Run(d, pager.Options{Theme: t, Width: *width, Name: name(d, files),
+			Graphics: info.Graphics, Remote: *images, CellW: info.CellW, CellH: info.CellH})
 	}
 	if *width == 0 {
 		*width = 80
@@ -90,7 +98,21 @@ func run(args []string) error {
 			*width = w
 		}
 	}
-	return render.New(d, t).Write(os.Stdout, layout.Layout(d, *width))
+	if !info.Graphics {
+		if *images && remote { // and do not load what we cannot show
+			fmt.Fprintln(os.Stderr, "hglow: this terminal cannot show images (no Kitty graphics)")
+		}
+		return render.New(d, t).Write(os.Stdout, layout.Layout(d, *width))
+	}
+	set := picture.NewSet(d.Images, info.CellW, info.CellH)
+	set.Add(picture.Load(d.Images, func(i doc.Image) bool { return *images || picture.Embedded(i.Src) }))
+	lines := layout.WithImages(d, *width, set.Size)
+	if _, err := os.Stdout.WriteString(set.Sync(lines)); err != nil {
+		return err
+	}
+	r := render.New(d, t)
+	r.ImageRow = set.Row
+	return r.Write(os.Stdout, lines)
 }
 
 func pickTheme(name string, bg css.Color) render.Theme {

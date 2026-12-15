@@ -1,0 +1,13 @@
+A picture inside the mail:
+
+[image: A colour gradient]
+
+Two icons [image: red] in a line.
+
+[image: Pen]  Red pen                                                      €2.00
+
+[image: Big banner]
+
+[image: Attached logo] [image: Broken picture]
+
+The end.

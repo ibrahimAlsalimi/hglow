@@ -120,7 +120,7 @@ func TestNothingIsLost(t *testing.T) {
 		var visit func(*doc.Block)
 		visit = func(b *doc.Block) {
 			for _, s := range b.Spans {
-				count(want, s.Text)
+				count(want, strings.ReplaceAll(s.Text, doc.Decoration, ""))
 			}
 			for _, ch := range b.Children {
 				visit(ch)

@@ -13,7 +13,9 @@ import (
 
 	"hglow/internal/doc"
 	"hglow/internal/layout"
+	"hglow/internal/picture"
 	"hglow/internal/render"
+	"hglow/internal/terminal"
 )
 
 // Options configures Run.
@@ -21,6 +23,10 @@ type Options struct {
 	Theme render.Theme
 	Width int    // fixed text width, or 0 to follow the window
 	Name  string // shown in the status bar
+
+	Graphics     bool // the terminal can show images
+	Remote       bool // load remote images right away
+	CellW, CellH int
 }
 
 // Run shows the document until the user quits.
@@ -34,6 +40,13 @@ func Run(d *doc.Document, o Options) error {
 		}
 		defer tty.Close()
 		opts = append(opts, tea.WithInput(tty))
+	}
+	if o.Graphics {
+		// Kitty stores images separately for the normal and the alternate
+		// screen. Embedded images can be ready before Bubble Tea has switched
+		// screens, and would then be sent to the wrong one.
+		os.Stdout.WriteString("\x1b[?1049h")
+		defer os.Stdout.WriteString("\x1b[?1049l")
 	}
 	_, err := tea.NewProgram(newModel(d, o), opts...).Run()
 	return err
@@ -62,21 +75,44 @@ type model struct {
 	cur     int // index into matches, -1 for none
 	origin  int // top when the prompt was opened
 
+	pics    *picture.Set
+	remote  int // remote images that are not loaded
+	loading bool
+
 	note string // one-time message in the status bar
 
 	// open and copyText are variables so that tests start no programs.
 	open     func(url string) tea.Cmd
 	copyText func(s string) tea.Cmd
+	load     func([]doc.Image, func(doc.Image) bool) map[int]*picture.Picture
 }
 
 func newModel(d *doc.Document, o Options) *model {
-	return &model{
+	m := &model{
 		doc: d, opt: o, draw: render.New(d, o.Theme),
 		sel: -1, cur: -1, open: openURL, copyText: copyToClipboard,
+		pics: picture.NewSet(d.Images, o.CellW, o.CellH), load: picture.Load,
 	}
+	m.draw.ImageRow = m.pics.Row
+	for _, img := range d.Images {
+		if picture.Remote(img.Src) {
+			m.remote++
+		}
+	}
+	return m
 }
 
-func (m *model) Init() tea.Cmd { return nil }
+func (m *model) Init() tea.Cmd {
+	if !m.opt.Graphics {
+		return nil
+	}
+	if m.opt.Remote && m.remote > 0 {
+		m.loading = true
+		return m.loadImages(func(doc.Image) bool { return true }, true)
+	}
+	// Embedded images need no network, so they are always shown.
+	return m.loadImages(func(i doc.Image) bool { return picture.Embedded(i.Src) }, false)
+}
 
 // noteMsg is the result of a command that only has something to say.
 type noteMsg string
@@ -85,7 +121,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.relayout()
+		if m.opt.Graphics { // the font size may have changed
+			m.pics.CellW, m.pics.CellH = terminal.CellSize(int(os.Stdout.Fd()))
+		}
+		return m, m.relayout()
+	case picturesMsg:
+		return m, m.gotImages(msg)
 	case noteMsg:
 		m.note = string(msg)
 	case tea.PasteMsg:
@@ -109,7 +150,9 @@ func (m *model) key(k string) tea.Cmd {
 	page := max(m.viewHeight()-2, 1) // keep two lines of context
 	switch k {
 	case "q", "ctrl+c":
-		return tea.Quit
+		return m.quit()
+	case "i":
+		return m.toggleImages()
 	case "j", "down":
 		m.scroll(m.top + 1)
 	case "k", "up":
@@ -170,8 +213,17 @@ func (m *model) reveal(first, last int) {
 	}
 }
 
-// relayout wraps the text again and keeps the same text at the top.
-func (m *model) relayout() {
+// quit removes the images, which would otherwise stay in the terminal's memory.
+func (m *model) quit() tea.Cmd {
+	if s := m.pics.Clear(); s != "" {
+		return tea.Sequence(tea.Raw(s), tea.Quit)
+	}
+	return tea.Quit
+}
+
+// relayout wraps the text again and keeps the same text at the top. The
+// command it returns tells the terminal about new image sizes.
+func (m *model) relayout() tea.Cmd {
 	width := m.width
 	if m.opt.Width > 0 {
 		width = min(width, m.opt.Width)
@@ -182,7 +234,7 @@ func (m *model) relayout() {
 		link = m.links[m.sel].link
 	}
 
-	m.lines = layout.Layout(m.doc, width)
+	m.lines = layout.WithImages(m.doc, width, m.pics.Size)
 	m.index = newIndex(m.lines)
 	m.links, m.sel = findLinks(m.lines), -1
 	for i, p := range m.links {
@@ -194,6 +246,12 @@ func (m *model) relayout() {
 	m.search()
 	m.cur = min(cur, len(m.matches)-1)
 	m.scroll(m.index.lineAt(read))
+	if s := m.pics.Sync(m.lines); s != "" {
+		// Draw again afterwards: placeholders that came before their image
+		// would stay empty.
+		return tea.Sequence(tea.Raw(s), tea.ClearScreen)
+	}
+	return nil
 }
 
 func findLinks(lines []layout.Line) []place {

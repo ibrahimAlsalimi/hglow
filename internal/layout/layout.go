@@ -15,7 +15,16 @@ type Segment struct {
 	Text  string
 	Width int
 	Style doc.Style
+
+	// For one row of an image, ImgRow counts from 1 to ImgRows and Text is
+	// blank. Style.Image says which image.
+	ImgRow, ImgRows int
 }
+
+// Sizer returns the size of an image in cells when at most maxCols columns are
+// available. Zero rows means that the image is not shown and its description
+// takes its place.
+type Sizer func(image, maxCols int) (cols, rows int)
 
 // Line is one screen line, in logical order: right-to-left text is stored in
 // reading order and the terminal decides how to draw it.
@@ -52,23 +61,31 @@ type box struct {
 // shifting to the right instead of squeezing the text away.
 const minInner = 12
 
-// Layout lays the whole document out.
+// Layout lays the whole document out without images.
 func Layout(d *doc.Document, width int) []Line {
-	return block(d.Root, max(width, 1)).lines
+	return WithImages(d, width, func(int, int) (int, int) { return 0, 0 })
 }
 
-func block(b *doc.Block, width int) box {
+// WithImages lays the whole document out, leaving room for images.
+func WithImages(d *doc.Document, width int, size Sizer) []Line {
+	e := &engine{size: size}
+	return e.block(d.Root, max(width, 1)).lines
+}
+
+type engine struct{ size Sizer }
+
+func (e *engine) block(b *doc.Block, width int) box {
 	if b.BG.IsSet() {
-		return painted(b, width)
+		return e.painted(b, width)
 	}
-	out := unpainted(b, width)
+	out := e.unpainted(b, width)
 	out.top, out.bottom = max(out.top, b.PadTop), max(out.bottom, b.PadBottom)
 	return out
 }
 
 // painted fills a block's background. Margins of its contents cannot leave
 // the box, so they become blank lines inside it.
-func painted(b *doc.Block, width int) box {
+func (e *engine) painted(b *doc.Block, width int) box {
 	side := 2
 	if width < 40 {
 		side = 1
@@ -78,7 +95,7 @@ func painted(b *doc.Block, width int) box {
 	}
 	plain := *b
 	plain.Top, plain.Bottom = 0, 0
-	inner := unpainted(&plain, width-2*side)
+	inner := e.unpainted(&plain, width-2*side)
 	out := box{top: b.Top, bottom: b.Bottom}
 	if len(inner.lines) == 0 {
 		return out
@@ -103,27 +120,27 @@ func painted(b *doc.Block, width int) box {
 	return out
 }
 
-func unpainted(b *doc.Block, width int) box {
+func (e *engine) unpainted(b *doc.Block, width int) box {
 	out := box{top: b.Top, bottom: b.Bottom}
 	switch b.Kind {
 	case doc.Spacer:
 	case doc.Rule:
 		out.lines = []Line{{[]Segment{seg(strings.Repeat("─", width), doc.Style{Faint: true})}}}
 	case doc.Paragraph, doc.Pre:
-		out.lines = paragraph(b, width)
+		out.lines = e.paragraph(b, width)
 	case doc.ListItem:
 		if b.Marker == "" {
-			return merge(out, children(b, width))
+			return merge(out, e.children(b, width))
 		}
-		return merge(out, prefixed(b, width, b.Marker+" "))
+		return merge(out, e.prefixed(b, width, b.Marker+" "))
 	case doc.Quote:
-		return merge(out, prefixed(b, width, "│ "))
+		return merge(out, e.prefixed(b, width, "│ "))
 	case doc.Indent:
-		return merge(out, prefixed(b, width, "  "))
+		return merge(out, e.prefixed(b, width, "  "))
 	case doc.Table:
-		out.lines = table(b, width)
+		out.lines = e.table(b, width)
 	default:
-		return merge(out, children(b, width))
+		return merge(out, e.children(b, width))
 	}
 	return out
 }
@@ -137,11 +154,11 @@ func merge(own, inner box) box {
 
 // children stacks child blocks, with the larger of two adjacent margins as the
 // gap between them.
-func children(b *doc.Block, width int) box {
+func (e *engine) children(b *doc.Block, width int) box {
 	var out box
 	gap := 0
 	for _, ch := range b.Children {
-		c := block(ch, width)
+		c := e.block(ch, width)
 		gap = max(gap, c.top)
 		if len(c.lines) == 0 { // empty: its margins join the current gap
 			gap = max(gap, c.bottom)
@@ -167,12 +184,12 @@ func children(b *doc.Block, width int) box {
 
 // prefixed lays children out next to a marker or bar. In right-to-left blocks
 // it goes on the right-hand side.
-func prefixed(b *doc.Block, width int, prefix string) box {
+func (e *engine) prefixed(b *doc.Block, width int, prefix string) box {
 	pw := ansi.StringWidth(prefix)
 	if width-pw < minInner {
-		return children(b, width)
+		return e.children(b, width)
 	}
-	out := children(b, width-pw)
+	out := e.children(b, width-pw)
 	style := doc.Style{Faint: true}
 	for i, l := range out.lines {
 		p := prefix

@@ -137,9 +137,11 @@ func look(b *Block) facts {
 	case Heading, ListItem, Quote, Pre, Rule, Table, Indent:
 		f.heavy = true
 	case Paragraph:
-		f.paras = 1
 		for _, s := range b.Spans {
-			f.chars += utf8.RuneCountInString(s.Text)
+			if s.Text != Decoration {
+				f.paras = 1
+				f.chars += utf8.RuneCountInString(s.Text)
+			}
 		}
 	}
 	for _, ch := range b.Children {
@@ -273,6 +275,8 @@ func sections(rows []*Block, cols int, rtl bool) []*Block {
 		case empty:
 			if open == nil { // keep its padding as a gap
 				stack(r)
+			} else { // it may hold decoration
+				held = append(held, r)
 			}
 		}
 	}

@@ -2,6 +2,7 @@ package pager
 
 import (
 	"fmt"
+	"image"
 	"os"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"hglow/internal/doc"
+	"hglow/internal/picture"
 	"hglow/internal/render"
 )
 
@@ -208,4 +210,40 @@ func TestSamplesInOddWindows(t *testing.T) {
 	}
 	x := start(t, "", 80, 24)
 	x.press("tab", "n", "G", "pgup", "enter", "y", "/", "x", "enter")
+}
+
+// Remote images must not be touched until the user asks.
+func TestImagesNeedPermission(t *testing.T) {
+	html := `<img src="https://img.example.com/a.png" alt="Photo"><img src="data:image/png;base64,AA" alt="inline">`
+	m := newModel(doc.Parse([]byte(html)), Options{Theme: render.Dark(), Graphics: true, CellW: 10, CellH: 20})
+	var asked []string
+	m.load = func(images []doc.Image, want func(doc.Image) bool) map[int]*picture.Picture {
+		out := map[int]*picture.Picture{}
+		for i, img := range images {
+			if want(img) {
+				asked = append(asked, img.Src[:5])
+				out[i+1] = &picture.Picture{Img: image.NewNRGBA(image.Rect(0, 0, 100, 40)), W: 100, H: 40}
+			}
+		}
+		return out
+	}
+	x := &harness{model: m, t: t}
+	x.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
+	x.Update(x.Init()())
+	if len(asked) != 1 || asked[0] != "data:" {
+		t.Fatalf("at start asked for %v", asked)
+	}
+	if s := strings.Join(x.screen(), "\n"); !strings.Contains(s, "[image: Photo]") || !strings.Contains(s, "i load 1 image") {
+		t.Errorf("screen:\n%s", s)
+	}
+	_, cmd := x.Update(tea.KeyPressMsg{Code: 'i', Text: "i"})
+	x.Update(cmd())
+	x.check()
+	if len(asked) != 2 || asked[1] != "https" || strings.Contains(strings.Join(x.screen(), "\n"), "[image") {
+		t.Errorf("after i: asked for %v", asked)
+	}
+	x.press("i") // now it hides them
+	if !strings.Contains(strings.Join(x.screen(), "\n"), "[image: Photo]") || len(asked) != 2 {
+		t.Error("i should hide loaded images")
+	}
 }

@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 
+	"hglow/internal/css"
 	"hglow/internal/doc"
 	"hglow/internal/layout"
 )
@@ -26,6 +27,10 @@ type Renderer struct {
 	doc   *doc.Document
 	theme Theme
 	codes map[doc.Style]string // SGR codes, computed once per style
+
+	// ImageRow returns the characters that make the terminal draw one row of
+	// an image, and the color that identifies it. Nil if images are off.
+	ImageRow func(image, row, cols int) (text string, id css.Color)
 }
 
 // New returns a Renderer for d.
@@ -52,7 +57,11 @@ func (r *Renderer) Line(l layout.Line) string {
 		if s.Text == "" {
 			continue
 		}
-		if next := r.sgr(s.Style); next != codes {
+		next, text := r.sgr(s.Style), s.Text
+		if s.ImgRow > 0 && r.ImageRow != nil {
+			next, text = r.image(s)
+		}
+		if next != codes {
 			if codes != "" {
 				b.WriteString("\x1b[0m")
 			}
@@ -68,7 +77,7 @@ func (r *Renderer) Line(l layout.Line) string {
 				fmt.Fprintf(&b, "\x1b]8;id=hglow-%d;%s\x1b\\", link, r.doc.Links[link-1].URL)
 			}
 		}
-		b.WriteString(s.Text)
+		b.WriteString(text)
 	}
 	if link != 0 {
 		b.WriteString(closeLink)
@@ -77,6 +86,18 @@ func (r *Renderer) Line(l layout.Line) string {
 		b.WriteString("\x1b[0m")
 	}
 	return b.String()
+}
+
+// image returns the codes and the text for one row of an image. The color is
+// not a look: the terminal reads the image number from it.
+func (r *Renderer) image(s layout.Segment) (codes, text string) {
+	text, id := r.ImageRow(s.Style.Image, s.ImgRow, s.Width)
+	codes = fmt.Sprintf("38;2;%d;%d;%d", id.R, id.G, id.B)
+	s.Style.Code = false
+	if _, bg := r.theme.colors(s.Style); bg.IsSet() {
+		codes += fmt.Sprintf(";48;2;%d;%d;%d", bg.R, bg.G, bg.B)
+	}
+	return codes, text
 }
 
 const closeLink = "\x1b]8;;\x1b\\"

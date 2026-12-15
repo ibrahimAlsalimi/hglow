@@ -168,6 +168,12 @@ func (m *model) status() []string {
 		right = fmt.Sprintf(" match %d/%d %s", m.cur+1, n, right)
 	}
 	keys := "  / search  Tab links  q quit"
+	if m.opt.Graphics && m.remote > 0 {
+		keys = fmt.Sprintf("  i load %s", count(m.remote, "image")) + keys
+	}
+	if m.loading {
+		keys = "  loading images ..."
+	}
 	left := " " + m.opt.Name
 	if ansi.StringWidth(left+keys+right) < m.width {
 		left += keys

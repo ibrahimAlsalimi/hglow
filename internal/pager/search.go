@@ -33,7 +33,7 @@ func newIndex(lines []layout.Line) index {
 		ix.start = append(ix.start, len(ix.runes))
 		at := 0
 		for _, s := range l.Segs {
-			if s.Style.Faint { // bullets and lines drawn by us
+			if s.Style.Faint || s.ImgRow > 0 { // not text of the mail
 				at += len(s.Text)
 				continue
 			}
@@ -168,7 +168,7 @@ func (m *model) showMatch() {
 func (m *model) promptKey(msg tea.KeyPressMsg) tea.Cmd {
 	switch msg.String() {
 	case "ctrl+c":
-		return tea.Quit
+		return m.quit()
 	case "esc":
 		m.typing = false
 		m.setQuery("")
