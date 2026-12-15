@@ -3,8 +3,9 @@
 
                             Small tools, sharp edges
 
-Issue #42 · everything worth knowing about text‑mode software this week, in five
-                                    minutes.
+  Issue #42 · everything worth knowing about text‑mode software this week, in
+                                 five minutes.
+
 
 In this issue
 
@@ -29,4 +30,3 @@ Quote of the week
 
                You get this because you signed up at example.com.
                            Unsubscribe | Write to us
-                                  MOBILE-ONLY

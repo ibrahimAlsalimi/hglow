@@ -9,6 +9,8 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 	"golang.org/x/net/html/charset"
+
+	"hglow/internal/css"
 )
 
 // Parse builds a Document from raw HTML. Broken HTML is not an error.
@@ -20,8 +22,11 @@ func Parse(data []byte) *Document {
 		root = flatTree(data)
 	}
 	b := newBuilder()
+	b.collectSheets(root)
 	b.walk(root, context{fontSize: 16})
 	b.closePara()
+	settle(b.doc.Root)
+	unstack(b.doc.Root, css.Color{})
 	return b.doc
 }
 

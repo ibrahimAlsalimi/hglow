@@ -58,6 +58,52 @@ func Layout(d *doc.Document, width int) []Line {
 }
 
 func block(b *doc.Block, width int) box {
+	if b.BG.IsSet() {
+		return painted(b, width)
+	}
+	out := unpainted(b, width)
+	out.top, out.bottom = max(out.top, b.PadTop), max(out.bottom, b.PadBottom)
+	return out
+}
+
+// painted fills a block's background. Margins of its contents cannot leave
+// the box, so they become blank lines inside it.
+func painted(b *doc.Block, width int) box {
+	side := 2
+	if width < 40 {
+		side = 1
+	}
+	if width < minInner {
+		side = 0
+	}
+	plain := *b
+	plain.Top, plain.Bottom = 0, 0
+	inner := unpainted(&plain, width-2*side)
+	out := box{top: b.Top, bottom: b.Bottom}
+	if len(inner.lines) == 0 {
+		return out
+	}
+	for range max(inner.top, b.PadTop) {
+		out.lines = append(out.lines, Line{})
+	}
+	out.lines = append(out.lines, inner.lines...)
+	for range max(inner.bottom, b.PadBottom) {
+		out.lines = append(out.lines, Line{})
+	}
+	for i, l := range out.lines {
+		segs := append([]Segment{space(side)}, l.Segs...)
+		segs = append(segs, space(width-side-l.Width()))
+		for j := range segs {
+			if !segs[j].Style.BG.IsSet() {
+				segs[j].Style.BG = b.BG
+			}
+		}
+		out.lines[i].Segs = segs
+	}
+	return out
+}
+
+func unpainted(b *doc.Block, width int) box {
 	out := box{top: b.Top, bottom: b.Bottom}
 	switch b.Kind {
 	case doc.Spacer:

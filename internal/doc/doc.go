@@ -2,14 +2,21 @@
 // how wide the screen is; package layout decides that.
 package doc
 
+import "hglow/internal/css"
+
 // Style is how a run of text looks. It is a plain comparable value, so runs
 // can be merged with ==.
 type Style struct {
 	Bold, Italic, Underline, Strike, Code bool
+	Button                                bool // a link or button drawn as a colored box
 	Faint                                 bool // decoration drawn by hglow: bullets, quote bars
 	Warn                                  bool // warnings added by hglow, never by the mail
 	Link                                  int  // 1-based index into Document.Links, 0 = none
 	Image                                 int  // 1-based index into Document.Images, 0 = none
+
+	// FG and BG are the sender's colors, unset if there are none. They are
+	// not yet adapted to the terminal: package render does that.
+	FG, BG css.Color
 }
 
 // Span is a run of text in one style. "\n" inside it is a forced line break.
@@ -65,6 +72,13 @@ type Block struct {
 	Align       Align
 	RTL         bool
 	Top, Bottom int // margins in lines; adjacent ones collapse to the larger
+
+	// BG fills the whole width of the block. PadTop and PadBottom are blank
+	// lines inside it; without a BG they act like margins.
+	BG                css.Color
+	PadTop, PadBottom int
+
+	paper bool // had a near-white background, see settle
 }
 
 // Document is a parsed mail.

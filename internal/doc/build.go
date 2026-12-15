@@ -12,6 +12,9 @@ import (
 	"hglow/internal/sanitize"
 )
 
+// nbsp is the no-break space, spelled out because it is invisible in source.
+const nbsp = "\xc2\xa0"
+
 // context is the inherited state on the way down the tree. It is passed by
 // value, so a child's changes never leak back to its parent or siblings.
 type context struct {
@@ -24,6 +27,8 @@ type context struct {
 	fontSize float64
 	list     *list
 	depth    int // list nesting
+
+	buttonBG css.Color // background of a cell that only holds a link
 }
 
 type list struct {
@@ -37,6 +42,7 @@ type list struct {
 // builder consumes the HTML tree and appends to the block tree.
 type builder struct {
 	doc   *Document
+	sheet css.Sheet
 	cur   *Block // container that new blocks go into
 	para  *Block // open paragraph, or nil
 	space bool   // the open paragraph ends in collapsible whitespace
@@ -73,7 +79,7 @@ func (b *builder) element(n *html.Node, c context) {
 	if n.Namespace != "" || skipped[n.DataAtom] {
 		return
 	}
-	props := css.ParseInline(attr(n, "style"))
+	props := css.Cascade(legacy(n), b.sheet.Match(elem{n}), css.ParseDecls(attr(n, "style")))
 	if hidden(n, props) {
 		return
 	}
@@ -94,6 +100,9 @@ func (b *builder) element(n *html.Node, c context) {
 	case atom.A:
 		b.link(n, props, c)
 		return
+	case atom.Button:
+		b.button(n, props, c, background(props))
+		return
 	}
 	b.flow(n, props, c)
 }
@@ -101,6 +110,9 @@ func (b *builder) element(n *html.Node, c context) {
 // flow handles an element that is only a box around its children.
 func (b *builder) flow(n *html.Node, props css.Props, c context) {
 	if !isBlock(n, props) {
+		if bg := background(props); bg.IsSet() && !isPaper(bg) {
+			c.style.BG = bg
+		}
 		if n.DataAtom == atom.Q {
 			b.text("“", c)
 			defer b.text("”", c)
@@ -110,6 +122,18 @@ func (b *builder) flow(n *html.Node, props css.Props, c context) {
 	}
 	blk := &Block{Kind: Container, Align: c.align, RTL: c.rtl}
 	blk.Top, blk.Bottom = margins(n, props, c)
+	blk.PadTop, blk.PadBottom = padding(props, c)
+	if bg := background(props); bg.IsSet() && n.DataAtom != atom.Body && n.DataAtom != atom.Html {
+		switch {
+		case isPaper(bg):
+			blk.paper = true
+		case onlyLink(n):
+			c.buttonBG = bg // <td bgcolor><a> is how mail spells "button"
+		default:
+			blk.BG = bg
+			c.style.BG = css.Color{}
+		}
+	}
 	switch n.DataAtom {
 	case atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
 		blk.Kind, blk.Level = Heading, int(n.Data[1]-'0')
@@ -151,7 +175,11 @@ func (b *builder) link(n *html.Node, props css.Props, c context) {
 	c.style.Link = id
 
 	start := b.shown.Len()
-	b.flow(n, props, c)
+	if bg, ok := buttonColor(n, props, c); ok {
+		b.button(n, props, c, bg)
+	} else {
+		b.flow(n, props, c)
+	}
 	text := collapse(b.shown.String()[start:])
 
 	l := &b.doc.Links[id-1]
@@ -161,6 +189,37 @@ func (b *builder) link(n *html.Node, props css.Props, c context) {
 		b.add(" ⚠ goes to "+l.Mismatch+" ", c)
 		b.space = true
 	}
+}
+
+// button draws an element as a padded box. The padding is no-break space, so
+// it sticks to the label when lines are wrapped.
+func (b *builder) button(n *html.Node, props css.Props, c context, bg css.Color) {
+	c.buttonBG = css.Color{}
+	if containsBlock(n) {
+		b.flow(n, props, c)
+		return
+	}
+	block := isBlock(n, props)
+	outside := c
+	outside.style = Style{}
+	if block {
+		b.closePara()
+	} else if b.para != nil && !b.space {
+		b.add(" ", outside)
+	}
+	c.style.Button, c.style.BG = true, bg
+	pad := c
+	pad.style.Underline, pad.style.Strike = false, false
+	b.add(nbsp+nbsp, pad)
+	b.space = true
+	b.children(n, c)
+	b.add(nbsp+nbsp, pad)
+	if block {
+		b.closePara()
+		return
+	}
+	b.add(" ", outside)
+	b.space = true
 }
 
 func (b *builder) image(n *html.Node, props css.Props, c context) {
@@ -262,7 +321,7 @@ func (b *builder) closePara() {
 	}
 	text := all.String()
 	if sanitize.Blank(text) {
-		if strings.ContainsAny(text, "\n ") {
+		if strings.ContainsAny(text, "\n"+nbsp) {
 			b.cur.Children = append(b.cur.Children, &Block{Kind: Spacer, Top: 1})
 		}
 		return
@@ -270,8 +329,7 @@ func (b *builder) closePara() {
 	if p.Kind == Pre {
 		trimBlankLines(p)
 	} else {
-		lead := len(text) - len(strings.TrimLeft(text, " \n "))
-		trail := len(strings.TrimRight(text, " \n "))
+		lead, trail := edges(p.Spans)
 		if strings.Contains(text[:lead], "\n") {
 			p.Top = 1
 		}
@@ -281,6 +339,37 @@ func (b *builder) closePara() {
 		cut(p, lead, trail)
 	}
 	b.cur.Children = append(b.cur.Children, p)
+}
+
+// edges returns the byte range of the text without surrounding whitespace.
+// The padding of a button is not whitespace in this sense.
+func edges(spans []Span) (lead, trail int) {
+	const space = " \n" + nbsp
+	for _, s := range spans {
+		trail += len(s.Text)
+	}
+	for _, s := range spans {
+		n := len(s.Text) - len(strings.TrimLeft(s.Text, space))
+		if s.Style.Button {
+			n = 0
+		}
+		lead += n
+		if n < len(s.Text) {
+			break
+		}
+	}
+	for i := len(spans) - 1; i >= 0; i-- {
+		s := spans[i]
+		n := len(s.Text) - len(strings.TrimRight(s.Text, space))
+		if s.Style.Button {
+			n = 0
+		}
+		trail -= n
+		if n < len(s.Text) {
+			break
+		}
+	}
+	return lead, trail
 }
 
 func trimBlankLines(p *Block) {

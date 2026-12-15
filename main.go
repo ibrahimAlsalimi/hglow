@@ -8,8 +8,10 @@ import (
 	"io"
 	"os"
 
+	"charm.land/lipgloss/v2"
 	"golang.org/x/term"
 
+	"hglow/internal/css"
 	"hglow/internal/doc"
 	"hglow/internal/layout"
 	"hglow/internal/render"
@@ -35,6 +37,8 @@ func main() {
 func run(args []string) error {
 	fs := flag.NewFlagSet("hglow", flag.ContinueOnError)
 	width := fs.Int("width", 0, "wrap at `N` columns (default: terminal width)")
+	theme := fs.String("theme", "auto", "`dark`, light or auto: ask the terminal")
+	noColor := fs.Bool("no-color", false, "keep bold and links but use no colors (also: NO_COLOR)")
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), "usage: hglow [flags] [file.html]\n\nReads standard input when no file is given.")
 		fs.PrintDefaults()
@@ -45,6 +49,10 @@ func run(args []string) error {
 	}
 	if *width < 0 {
 		return errors.New("--width must be positive")
+	}
+
+	if *theme != "auto" && *theme != "dark" && *theme != "light" {
+		return fmt.Errorf("--theme must be dark, light or auto, not %q", *theme)
 	}
 
 	data, err := readInput(files)
@@ -64,7 +72,32 @@ func run(args []string) error {
 	if !tty || os.Getenv("TERM") == "dumb" {
 		return render.Plain(os.Stdout, lines)
 	}
-	return render.ANSI(os.Stdout, d, lines)
+	t := render.Theme{NoColor: true}
+	if !*noColor && os.Getenv("NO_COLOR") == "" {
+		t = pickTheme(*theme)
+	}
+	return render.New(d, t).Write(os.Stdout, lines)
+}
+
+func pickTheme(name string) render.Theme {
+	switch name {
+	case "dark":
+		return render.Dark()
+	case "light":
+		return render.Light()
+	}
+	// Ask on /dev/tty, because standard input may be the mail itself.
+	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	if err != nil {
+		return render.Dark()
+	}
+	defer tty.Close()
+	bg, err := lipgloss.BackgroundColor(tty, tty)
+	if err != nil || bg == nil {
+		return render.Dark()
+	}
+	r, g, b, _ := bg.RGBA() // 16 bits per channel
+	return render.ForBackground(css.RGB(uint8(r>>8), uint8(g>>8), uint8(b>>8)))
 }
 
 // parseArgs lets flags follow the file name, which package flag does not.

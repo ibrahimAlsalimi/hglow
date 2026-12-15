@@ -1,0 +1,31 @@
+␛[1m@octo-dev␛[0m commented on this pull request.
+
+Nice work! A few notes on ␛[4;38;2;11;87;208m␛]8;id=hglow-1;https://github.com/example/hterm/blob/main/README.md␛\README.md␛[0m␛]8;;␛\:
+
+␛[2m1. ␛[0mThe loop can overflow when ␛[38;2;156;54;18;48;2;238;238;241mlen␛[0m is zero.
+␛[2m2. ␛[0mPlease rename ␛[38;2;156;54;18;48;2;238;238;241mtmp2␛[0m.
+␛[2m   ◦ ␛[0m␛[9mbuf␛[0m
+␛[2m   ◦ ␛[0m␛[3mscratch␛[0m is fine
+␛[2m3. ␛[0mRun the tests with ␛[38;2;156;54;18;48;2;238;238;241m-race␛[0m, see ␛[4;38;2;11;87;208m␛]8;id=hglow-2;https://go.dev/doc/articles/race_detector␛\https://go.dev/doc/articles/race_detector␛[0m␛]8;;␛\.
+
+␛[2m────────────────────────────────────────────────────────────────────────────────␛[0m
+
+In ␛[4;38;2;11;87;208m␛]8;id=hglow-3;https://github.com/example/hterm/pull/7#discussion_r1␛\src/ring.c␛[0m␛]8;;␛\:
+
+␛[38;2;156;54;18;48;2;238;238;241m> @@ -10,6 +10,8 @@ static size_t next(size_t i)                                ␛[0m
+␛[38;2;156;54;18;48;2;238;238;241m {                                                                              ␛[0m
+␛[38;2;156;54;18;48;2;238;238;241m-    return i + 1;                                                              ␛[0m
+␛[38;2;156;54;18;48;2;238;238;241m+    if (i + 1 == CAP)                                                          ␛[0m
+␛[38;2;156;54;18;48;2;238;238;241m+        return 0;                                                              ␛[0m
+␛[38;2;156;54;18;48;2;238;238;241m+    return i + 1;                                                              ␛[0m
+␛[38;2;156;54;18;48;2;238;238;241m }                                                                              ␛[0m
+
+␛[2m│ ␛[0mShould we use a power of two here?
+␛[2m│ ␛[0m
+␛[2m│ │ ␛[0mThat would make the modulo a mask.
+
+Yes, I think so 👍
+
+␛[38;2;102;102;102m—␛[0m
+␛[38;2;102;102;102mReply to this email directly, ␛[0m␛[4;38;2;11;87;208m␛]8;id=hglow-4;https://github.com/example/hterm/pull/7#issuecomment-1␛\view it on GitHub␛[0m␛[38;2;102;102;102m␛]8;;␛\, or ␛[0m␛[4;38;2;11;87;208m␛]8;id=hglow-5;https://github.com/notifications/unsubscribe-auth/AAAA␛\unsubscribe␛[0m␛[38;2;102;102;102m␛]8;;␛\.␛[0m
+␛[38;2;102;102;102mYou are receiving this because you were mentioned.␛[0m

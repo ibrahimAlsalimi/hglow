@@ -73,6 +73,12 @@ func applyTag(n *html.Node, c *context) {
 		s.Code = true
 	case atom.Pre:
 		s.Code, c.pre, c.inPre, c.align = true, true, true, AlignLeft
+	case atom.Mark:
+		s.BG, s.FG = css.RGB(255, 255, 0), css.RGB(0, 0, 0)
+	case atom.A:
+		if hasAttr(n, "href") { // links do not inherit the text color
+			s.FG = css.Color{}
+		}
 	case atom.Center:
 		c.align, c.legacy = AlignCenter, true
 	case atom.Table:
@@ -111,6 +117,9 @@ func applyProps(n *html.Node, p css.Props, c *context) {
 		c.legacy = false
 	}
 
+	if fg, ok := css.ParseColor(p.Get("color")); ok && fg.IsSet() {
+		c.style.FG = fg
+	}
 	if v, ok := css.Length(p.Get("font-size"), c.fontSize); ok {
 		c.fontSize = v
 	} else if p.Get("font-size") != "" { // a keyword such as "small"
@@ -182,7 +191,7 @@ func margins(n *html.Node, p css.Props, c context) (top, bottom int) {
 		}
 	}
 	side := func(name string, def int) int {
-		v, ok := css.Length(p.Side("margin", name), c.fontSize)
+		v, ok := css.Length(p.Get("margin-"+name), c.fontSize)
 		switch {
 		case !ok:
 			return def

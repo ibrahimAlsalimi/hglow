@@ -1,4 +1,6 @@
-␛[1mCorner Books␛[0m
+␛[38;2;255;255;255;48;2;11;110;79m                                                                                ␛[0m
+␛[38;2;255;255;255;48;2;11;110;79m  ␛[0m␛[1;38;2;255;255;255;48;2;11;110;79mCorner Books␛[0m␛[38;2;255;255;255;48;2;11;110;79m                                                                  ␛[0m
+␛[38;2;255;255;255;48;2;11;110;79m                                                                                ␛[0m
 
 Hi Sam,
 
@@ -27,6 +29,6 @@ Sam Example
 12 Sample Street
 1000 Exampletown
 
-␛]8;id=hglow-1;https://shop.example.com/orders/A-1093␛\␛[4mTrack your order␛[0m␛]8;;␛\
+␛[1;38;2;255;255;255;48;2;11;110;79m␛]8;id=hglow-1;https://shop.example.com/orders/A-1093␛\  Track your order  ␛]8;;␛\␛[0m
 
-Questions? Visit ␛]8;id=hglow-2;https://shop.example.com/help␛\␛[4mwww.example.com/help␛[0m␛]8;;␛\ or reply to this mail.
+Questions? Visit ␛[4;38;2;122;180;255m␛]8;id=hglow-2;https://shop.example.com/help␛\www.example.com/help␛[0m␛]8;;␛\ or reply to this mail.

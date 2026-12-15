@@ -19,7 +19,8 @@ type cluster struct {
 	canBreak bool // Unicode allows a line break after it
 }
 
-func (c cluster) isSpace() bool { return c.text == " " }
+// isSpace is false for button padding, which must survive at line edges.
+func (c cluster) isSpace() bool { return c.text == " " && !c.style.Button }
 
 func paragraph(b *doc.Block, width int) []Line {
 	var lines []Line
@@ -37,7 +38,13 @@ func paragraph(b *doc.Block, width int) []Line {
 			blank = false
 		}
 		for _, cs := range wrap(hard, width, b.Kind == doc.Pre) {
-			lines = append(lines, align(line(cs), b, width))
+			l := line(cs)
+			if b.Kind == doc.Pre { // code gets an even right edge
+				fill := space(width - l.Width())
+				fill.Style.Code = true
+				l.Segs = append(l.Segs, fill)
+			}
+			lines = append(lines, align(l, b, width))
 		}
 	}
 	return lines

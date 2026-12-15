@@ -1,4 +1,6 @@
-Corner Books
+
+  Corner Books
+
 
 Hi Sam,
 
@@ -27,6 +29,6 @@ Sam Example
 12 Sample Street
 1000 Exampletown
 
-Track your order
+  Track your order
 
 Questions? Visit www.example.com/help or reply to this mail.

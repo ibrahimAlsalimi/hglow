@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"hglow/internal/doc"
@@ -39,16 +40,21 @@ func TestGolden(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			d := doc.Parse(data)
 			lines := layout.Layout(d, 80)
-			var plain, styled bytes.Buffer
+			var plain bytes.Buffer
 			if err := render.Plain(&plain, lines); err != nil {
 				t.Fatal(err)
 			}
-			if err := render.ANSI(&styled, d, lines); err != nil {
-				t.Fatal(err)
-			}
 			compare(t, name+".txt", plain.String())
-			// A visible stand-in for ESC keeps the files safe to cat and diff.
-			compare(t, name+".ansi", strings.ReplaceAll(styled.String(), "\x1b", "␛"))
+			for theme, th := range map[string]render.Theme{
+				"dark": render.Dark(), "light": render.Light(), "nocolor": {NoColor: true},
+			} {
+				var styled bytes.Buffer
+				if err := render.New(d, th).Write(&styled, lines); err != nil {
+					t.Fatal(err)
+				}
+				// A visible stand-in for ESC keeps the files safe to cat and diff.
+				compare(t, name+"."+theme+".ansi", strings.ReplaceAll(styled.String(), "\x1b", "␛"))
+			}
 		})
 	}
 }
@@ -76,7 +82,7 @@ func TestHiddenContent(t *testing.T) {
 	for name, data := range samples(t) {
 		var out bytes.Buffer
 		render.Plain(&out, layout.Layout(doc.Parse(data), 80))
-		for _, bad := range []string{"PREHEADER", "HIDDEN", "TRACKER", "SCRIPT-TEXT"} {
+		for _, bad := range []string{"PREHEADER", "HIDDEN", "TRACKER", "SCRIPT-TEXT", "MOBILE-ONLY"} {
 			if strings.Contains(out.String(), bad) {
 				t.Errorf("%s: shows %q", name, bad)
 			}
@@ -148,3 +154,14 @@ func FuzzClean(f *testing.F) {
 }
 
 func checkCleanFuzz(t *testing.T, data []byte) { checkClean(t, data) }
+
+// A mail with a hostile stylesheet used to keep hglow busy for minutes.
+func TestHostileStylesheet(t *testing.T) {
+	in := "<style>" + strings.Repeat(".q .z .y p{color:red}", 20000) + "</style>" +
+		strings.Repeat("<div>", 200) + strings.Repeat("<p>x</p>", 20000)
+	start := time.Now()
+	doc.Parse([]byte(in))
+	if d := time.Since(start); d > 10*time.Second {
+		t.Errorf("took %v", d)
+	}
+}
