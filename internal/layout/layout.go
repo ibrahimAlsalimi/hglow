@@ -120,6 +120,8 @@ func unpainted(b *doc.Block, width int) box {
 		return merge(out, prefixed(b, width, "│ "))
 	case doc.Indent:
 		return merge(out, prefixed(b, width, "  "))
+	case doc.Table:
+		out.lines = table(b, width)
 	default:
 		return merge(out, children(b, width))
 	}

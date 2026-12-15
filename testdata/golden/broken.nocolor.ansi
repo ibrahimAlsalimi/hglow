@@ -2,8 +2,7 @@ Unclosed paragraph with ␛[1mbold ␛[0m␛[1;3mand italic␛[0m␛[3m overlap�
 
 Second one & stray ¬anentity; 100% < 5 && x > 3
 
-cell without closing
-next cell
+cell without closing  next cell
 text after table
 ␛[4m␛]8;id=hglow-1;https://evil.example.net/login␛\https://www.paypal.com/login␛[0m␛[1m␛]8;;␛\ ⚠ goes to evil.example.net ␛[0mscript link file link
 ␛[4m␛]8;id=hglow-2;https://example.com/a%20b?q=100%25&x=]52;c;ZXZpbA==␛\dirty link␛[0m␛]8;;␛\ ␛[4m␛]8;id=hglow-3;https://good.example.org/@evil.example.net/␛\backslash␛]8;;␛\␛[0m

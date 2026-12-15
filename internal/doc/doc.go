@@ -60,6 +60,9 @@ const (
 	Indent                // container shifted inwards
 	Rule                  // horizontal line
 	Spacer                // only its margins matter
+	Table                 // children are Rows, drawn in columns
+	Row                   // children are Cells
+	Cell                  // container at column Col of a Row
 )
 
 // Block is a node of the tree. Which fields are used depends on Kind.
@@ -77,6 +80,14 @@ type Block struct {
 	// lines inside it; without a BG they act like margins.
 	BG                css.Color
 	PadTop, PadBottom int
+
+	// Table
+	Cols  int  // number of columns
+	Ruled bool // a data table: draw lines between columns
+	// Row
+	Head, Foot bool
+	// Cell
+	Col, Colspan int
 
 	paper bool // had a near-white background, see settle
 }

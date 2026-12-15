@@ -2,8 +2,7 @@ Unclosed paragraph with bold and italic overlap
 
 Second one & stray ¬anentity; 100% < 5 && x > 3
 
-cell without closing
-next cell
+cell without closing  next cell
 text after table
 https://www.paypal.com/login ⚠ goes to evil.example.net script link file link
 dirty link backslash

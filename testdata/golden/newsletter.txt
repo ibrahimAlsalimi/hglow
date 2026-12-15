@@ -1,5 +1,4 @@
-[image: Terminal Weekly]
-                                                                 View in browser
+[image: Terminal Weekly]                                         View in browser
 
                             Small tools, sharp edges
 

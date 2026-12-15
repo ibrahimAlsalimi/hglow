@@ -79,14 +79,14 @@ func (b *builder) element(n *html.Node, c context) {
 	if n.Namespace != "" || skipped[n.DataAtom] {
 		return
 	}
-	props := css.Cascade(legacy(n), b.sheet.Match(elem{n}), css.ParseDecls(attr(n, "style")))
-	if hidden(n, props) {
+	props, c, ok := b.enter(n, c)
+	if !ok {
 		return
 	}
-	applyTag(n, &c)
-	applyProps(n, props, &c)
-
 	switch n.DataAtom {
+	case atom.Table:
+		b.table(n, props, c)
+		return
 	case atom.Head:
 		// Only <title> matters here, and it must not be hidden by accident.
 		b.children(n, c)
@@ -107,6 +107,18 @@ func (b *builder) element(n *html.Node, c context) {
 	b.flow(n, props, c)
 }
 
+// enter computes the style of an element from that of its parent. ok is false
+// if the element is hidden.
+func (b *builder) enter(n *html.Node, c context) (props css.Props, inner context, ok bool) {
+	props = css.Cascade(legacy(n), b.sheet.Match(elem{n}), css.ParseDecls(attr(n, "style")))
+	if hidden(n, props) {
+		return nil, c, false
+	}
+	applyTag(n, &c)
+	applyProps(n, props, &c)
+	return props, c, true
+}
+
 // flow handles an element that is only a box around its children.
 func (b *builder) flow(n *html.Node, props css.Props, c context) {
 	if !isBlock(n, props) {
@@ -120,6 +132,26 @@ func (b *builder) flow(n *html.Node, props css.Props, c context) {
 		b.children(n, c)
 		return
 	}
+	blk, c := b.box(n, props, c)
+	b.into(blk, func() { b.children(n, c) })
+}
+
+// into makes blk the current container while f runs. No paragraph stays open
+// across its borders.
+func (b *builder) into(blk *Block, f func()) {
+	b.closePara()
+	b.shown.WriteByte(' ')
+	parent := b.cur
+	b.cur = blk
+	f()
+	b.closePara()
+	b.shown.WriteByte(' ')
+	b.cur = parent
+	parent.Children = append(parent.Children, blk)
+}
+
+// box creates the block for an element and the context for its children.
+func (b *builder) box(n *html.Node, props css.Props, c context) (*Block, context) {
 	blk := &Block{Kind: Container, Align: c.align, RTL: c.rtl}
 	blk.Top, blk.Bottom = margins(n, props, c)
 	blk.PadTop, blk.PadBottom = padding(props, c)
@@ -152,16 +184,7 @@ func (b *builder) flow(n *html.Node, props css.Props, c context) {
 	case atom.Li:
 		blk.Kind, blk.Marker = ListItem, marker(n, props, c)
 	}
-
-	b.closePara()
-	b.shown.WriteByte(' ')
-	parent := b.cur
-	parent.Children = append(parent.Children, blk)
-	b.cur = blk
-	b.children(n, c)
-	b.closePara()
-	b.shown.WriteByte(' ')
-	b.cur = parent
+	return blk, c
 }
 
 func (b *builder) link(n *html.Node, props css.Props, c context) {

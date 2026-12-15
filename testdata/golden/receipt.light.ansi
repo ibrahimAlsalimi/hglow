@@ -7,22 +7,14 @@ Hi Sam,
 Thanks for your order. Here is your receipt for ␛[1morder #A-1093␛[0m, placed on
 3 March 2026.
 
-␛[1mItem␛[0m
-␛[1mQty␛[0m
-                                                                           ␛[1mPrice␛[0m
-The C Programming Language, 2nd edition
-                                       1
-                                                                          €48.00
-Notebook, dotted
-                                       3
-                                                                          €13.50
-Gift card ﹣ 日本語
-                                       1
-                                                                          €20.00
-                                                                        Shipping
-                                                                           €4.90
-                                                                           ␛[1mTotal␛[0m
-                                                                          ␛[1m€86.40␛[0m
+␛[1mItem␛[0m                                   ␛[2m │ ␛[0m␛[1mQty␛[0m␛[2m │ ␛[0m ␛[1mPrice␛[0m
+␛[2m────────────────────────────────────────┼─────┼───────␛[0m
+The C Programming Language, 2nd edition␛[2m │ ␛[0m 1 ␛[2m │ ␛[0m€48.00
+Notebook, dotted                       ␛[2m │ ␛[0m 3 ␛[2m │ ␛[0m€13.50
+Gift card ﹣ 日本語                    ␛[2m │ ␛[0m 1 ␛[2m │ ␛[0m€20.00
+␛[2m────────────────────────────────────────┼─────┼───────␛[0m
+                                     Shipping␛[2m │ ␛[0m €4.90
+                                        ␛[1mTotal␛[0m␛[2m │ ␛[0m␛[1m€86.40␛[0m
 
 ␛[1mShip to␛[0m
 Sam Example
